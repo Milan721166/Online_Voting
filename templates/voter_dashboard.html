@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Voter Dashboard</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f4f4;
+            margin: 0;
+            padding: 20px;
+        }
+        .dashboard-container {
+            max-width: 800px;
+            margin: 0 auto;
+            background-color: #fff;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+        }
+        h1 {
+            text-align: center;
+            color: #333;
+        }
+        .voter-info {
+            margin-bottom: 20px;
+        }
+        .voter-info p {
+            font-size: 18px;
+            margin: 5px 0;
+        }
+        .candidates-list {
+            margin-top: 20px;
+        }
+        .candidates-list h2 {
+            margin-bottom: 10px;
+        }
+        .candidates-list ul {
+            list-style-type: none;
+            padding: 0;
+        }
+        .candidates-list li {
+            background-color: #f9f9f9;
+            padding: 10px;
+            margin-bottom: 10px;
+            border-radius: 4px;
+            border: 1px solid #ddd;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .candidate-details {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .candidate-image {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            object-fit: cover;
+        }
+        .voting-status {
+            margin-top: 20px;
+            font-size: 18px;
+            color: #28a745;
+        }
+        .voting-status.inactive {
+            color: #dc3545;
+        }
+        .vote-btn {
+            background-color: #28a745;
+            color: white;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .vote-btn:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+        .flash-messages {
+            margin-bottom: 20px;
+        }
+        .flash {
+            padding: 10px;
+            border-radius: 4px;
+            margin-bottom: 10px;
+        }
+        .flash.success {
+            background-color: #d4edda;
+            color: #155724;
+        }
+        .flash.error {
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard-container">
+        <h1>Voter Dashboard</h1>
+
+        <!-- Display Flash Messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="flash-messages">
+                    {% for category, message in messages %}
+                        <div class="flash {{ category }}">{{ message }}</div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <!-- Voter Information -->
+        <div class="voter-info">
+            <p><strong>Name:</strong> {{ voter.name }}</p>
+            <p><strong>Voter ID:</strong> {{ voter.voter_id }}</p>
+        </div>
+
+        <!-- List of Candidates -->
+        <div class="candidates-list">
+            <h2>Candidates</h2>
+            <ul>
+                {% for candidate in candidates %}
+                    <li>
+                        <div class="candidate-details">
+                            <!-- Candidate Image -->
+                            {% if candidate.face_image %}
+                                <img src="{{ url_for('static', filename='uploads/' + candidate.face_image) }}" alt="{{ candidate.name }}" class="candidate-image">
+                            {% else %}
+                                <div class="candidate-image" style="background-color: #ccc;"></div>
+                            {% endif %}
+                            <!-- Candidate Name and Party -->
+                            <div>
+                                <p><strong>{{ candidate.name }}</strong></p>
+                                <p>{{ candidate.party }}</p>
+                            </div>
+                        </div>
+                        <!-- Vote Button -->
+                        <form action="{{ url_for('cast_vote') }}" method="POST" onsubmit="showLoadingSpinner(this);">
+                            <input type="hidden" name="candidate_id" value="{{ candidate.id }}">
+                            <input type="hidden" name="voter_id" value="{{ voter.voter_id }}">
+                            <button type="submit" class="vote-btn" {% if not is_voting_active or voter.voted %}disabled{% endif %}>
+                                Vote
+                            </button>
+                        </form>
+                        </form>
+                    </li>
+                {% endfor %}
+            </ul>
+        </div>
+
+        <!-- Voting Status -->
+        <div class="voting-status {% if not is_voting_active %}inactive{% endif %}">
+            <p><strong>Voting Status:</strong> {{ "Active" if is_voting_active else "Inactive" }}</p>
+        </div>
+
+        <!-- Display Message if Voter Has Already Voted -->
+        {% if voter.voted %}
+            <div class="voting-status inactive">
+                <p>You have already voted. Thank you!</p>
+            </div>
+        {% endif %}
+    </div>
+</body>
+</html>

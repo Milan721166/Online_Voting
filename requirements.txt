@@ -1,0 +1,341 @@
+from flask import Flask, request, jsonify, render_template, redirect, url_for, flash
+from flask_sqlalchemy import SQLAlchemy
+import cv2
+import numpy as np
+import os
+import base64
+
+# Initialize Flask app
+app = Flask(__name__)
+app.secret_key = 'supersecretkey'
+# Database connection
+conn = mysql.connector.connect(
+    host='localhost',
+    user='root',  # Change if using a different user
+    password='MIlan@721166',
+    database='voter_system'
+)
+
+#
+# Database Models
+class Voter(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(100), nullable=False)
+    email = db.Column(db.String(100), unique=True, nullable=False)
+    face_image = db.Column(db.Text, nullable=False)  # Store face image as base64
+    status = db.Column(db.Enum('pending', 'approved', 'rejected'), default='pending')
+    voted = db.Column(db.Boolean, default=False)
+
+class Candidate(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(100), nullable=False)
+    email = db.Column(db.String(100), unique=True, nullable=False)
+    face_image = db.Column(db.Text, nullable=False)  # Store face image as base64
+    status = db.Column(db.Enum('pending', 'approved', 'rejected'), default='pending')
+    votes = db.Column(db.Integer, default=0)
+
+class Admin(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    username = db.Column(db.String(100), unique=True, nullable=False)
+    password = db.Column(db.String(100), nullable=False)
+    face_image = db.Column(db.Text, nullable=False)  # Store face image as base64
+
+class Vote(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    voter_id = db.Column(db.Integer, db.ForeignKey('voter.id'), nullable=False)
+    candidate_id = db.Column(db.Integer, db.ForeignKey('candidate.id'), nullable=False)
+
+# Create database tables
+with app.app_context():
+    db.create_all()
+
+# Load Haar Cascade for face detection
+face_cascade = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_frontalface_default.xml')
+
+# Helper Functions
+def detect_face(image):
+    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+    faces = face_cascade.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=5, minSize=(30, 30))
+    if len(faces) == 0:
+        return None
+    (x, y, w, h) = faces[0]
+    return gray[y:y+h, x:x+w]  # Return the detected face
+
+def compare_faces(face1, face2):
+    # Resize faces to the same size
+    face1 = cv2.resize(face1, (100, 100))
+    face2 = cv2.resize(face2, (100, 100))
+    # Calculate the Mean Squared Error (MSE) between the two faces
+    mse = np.mean((face1 - face2) ** 2)
+    return mse < 5000  # Adjust threshold as needed
+
+# Routes
+@app.route('/')
+def home():
+    return render_template('home.html')
+
+# Voter Registration
+@app.route('/voter/register', methods=['GET', 'POST'])
+def voter_register():
+    if request.method == 'POST':
+        name = request.form['name']
+        email = request.form['email']
+        face_image = request.files['face_image']
+        face_image_path = f"uploads/{face_image.filename}"
+        face_image.save(face_image_path)
+
+        # Read and detect face
+        image = cv2.imread(face_image_path)
+        face = detect_face(image)
+        if face is None:
+            flash('No face detected in the image. Please try again.', 'error')
+            return redirect(url_for('voter_register'))
+
+        # Convert face image to base64
+        _, buffer = cv2.imencode('.jpg', face)
+        face_base64 = base64.b64encode(buffer).decode('utf-8')
+
+        # Save voter
+        new_voter = Voter(name=name, email=email, face_image=face_base64)
+        db.session.add(new_voter)
+        db.session.commit()
+
+        flash('Voter registered successfully. Please wait for admin approval.', 'success')
+        return redirect(url_for('home'))
+
+    return render_template('voter_register.html')
+
+# Voter Login
+@app.route('/voter/login', methods=['GET', 'POST'])
+def voter_login():
+    if request.method == 'POST':
+        email = request.form['email']
+        face_image = request.files['face_image']
+        face_image_path = f"uploads/{face_image.filename}"
+        face_image.save(face_image_path)
+
+        # Read and detect face
+        image = cv2.imread(face_image_path)
+        captured_face = detect_face(image)
+        if captured_face is None:
+            flash('No face detected in the image. Please try again.', 'error')
+            return redirect(url_for('voter_login'))
+
+        # Find voter
+        voter = Voter.query.filter_by(email=email).first()
+        if not voter:
+            flash('Voter not found.', 'error')
+            return redirect(url_for('voter_login'))
+
+        # Compare faces
+        stored_face = cv2.imdecode(np.frombuffer(base64.b64decode(voter.face_image), np.uint8), cv2.IMREAD_GRAYSCALE)
+        if not compare_faces(stored_face, captured_face):
+            flash('Face verification failed.', 'error')
+            return redirect(url_for('voter_login'))
+
+        # Check approval status
+        if voter.status != 'approved':
+            flash('Your application is pending. Please contact the admin.', 'info')
+            return redirect(url_for('voter_login'))
+
+        # Redirect to voting page
+        return redirect(url_for('voter_vote', voter_id=voter.id))
+
+    return render_template('voter_login.html')
+
+# Voter Vote
+@app.route('/voter/vote/<int:voter_id>', methods=['GET', 'POST'])
+def voter_vote(voter_id):
+    voter = Voter.query.get(voter_id)
+    if not voter or voter.voted:
+        flash('Invalid voter or already voted.', 'error')
+        return redirect(url_for('home'))
+
+    if request.method == 'POST':
+        candidate_id = request.form['candidate_id']
+        candidate = Candidate.query.get(candidate_id)
+        if not candidate:
+            flash('Invalid candidate.', 'error')
+            return redirect(url_for('voter_vote', voter_id=voter_id))
+
+        # Record vote
+        new_vote = Vote(voter_id=voter.id, candidate_id=candidate.id)
+        db.session.add(new_vote)
+        candidate.votes += 1
+        voter.voted = True
+        db.session.commit()
+
+        flash('Your vote has been submitted. Thank you!', 'success')
+        return redirect(url_for('home'))
+
+    candidates = Candidate.query.filter_by(status='approved').all()
+    return render_template('voter_vote.html', voter=voter, candidates=candidates)
+
+# Candidate Registration
+@app.route('/candidate/register', methods=['GET', 'POST'])
+def candidate_register():
+    if request.method == 'POST':
+        name = request.form['name']
+        email = request.form['email']
+        face_image = request.files['face_image']
+        face_image_path = f"uploads/{face_image.filename}"
+        face_image.save(face_image_path)
+
+        # Read and detect face
+        image = cv2.imread(face_image_path)
+        face = detect_face(image)
+        if face is None:
+            flash('No face detected in the image. Please try again.', 'error')
+            return redirect(url_for('candidate_register'))
+
+        # Convert face image to base64
+        _, buffer = cv2.imencode('.jpg', face)
+        face_base64 = base64.b64encode(buffer).decode('utf-8')
+
+        # Save candidate
+        new_candidate = Candidate(name=name, email=email, face_image=face_base64)
+        db.session.add(new_candidate)
+        db.session.commit()
+
+        flash('Candidate registered successfully. Please wait for admin approval.', 'success')
+        return redirect(url_for('home'))
+
+    return render_template('candidate_register.html')
+
+# Candidate Login
+@app.route('/candidate/login', methods=['GET', 'POST'])
+def candidate_login():
+    if request.method == 'POST':
+        email = request.form['email']
+        face_image = request.files['face_image']
+        face_image_path = f"uploads/{face_image.filename}"
+        face_image.save(face_image_path)
+
+        # Read and detect face
+        image = cv2.imread(face_image_path)
+        captured_face = detect_face(image)
+        if captured_face is None:
+            flash('No face detected in the image. Please try again.', 'error')
+            return redirect(url_for('candidate_login'))
+
+        # Find candidate
+        candidate = Candidate.query.filter_by(email=email).first()
+        if not candidate:
+            flash('Candidate not found.', 'error')
+            return redirect(url_for('candidate_login'))
+
+        # Compare faces
+        stored_face = cv2.imdecode(np.frombuffer(base64.b64decode(candidate.face_image), np.uint8), cv2.IMREAD_GRAYSCALE)
+        if not compare_faces(stored_face, captured_face):
+            flash('Face verification failed.', 'error')
+            return redirect(url_for('candidate_login'))
+
+        # Check approval status
+        if candidate.status != 'approved':
+            flash('Your application is pending. Please contact the admin.', 'info')
+            return redirect(url_for('candidate_login'))
+
+        # Redirect to candidate dashboard
+        return redirect(url_for('candidate_dashboard', candidate_id=candidate.id))
+
+    return render_template('candidate_login.html')
+
+# Candidate Dashboard
+@app.route('/candidate/dashboard/<int:candidate_id>')
+def candidate_dashboard(candidate_id):
+    candidate = Candidate.query.get(candidate_id)
+    if not candidate:
+        flash('Candidate not found.', 'error')
+        return redirect(url_for('home'))
+
+    return render_template('candidate_dashboard.html', candidate=candidate)
+
+# Admin Login
+@app.route('/admin/login', methods=['GET', 'POST'])
+def admin_login():
+    if request.method == 'POST':
+        username = request.form['username']
+        password = request.form['password']
+        face_image = request.files['face_image']
+        face_image_path = f"uploads/{face_image.filename}"
+        face_image.save(face_image_path)
+
+        # Read and detect face
+        image = cv2.imread(face_image_path)
+        captured_face = detect_face(image)
+        if captured_face is None:
+            flash('No face detected in the image. Please try again.', 'error')
+            return redirect(url_for('admin_login'))
+
+        # Find admin
+        admin = Admin.query.filter_by(username=username).first()
+        if not admin or admin.password != password:
+            flash('Invalid username or password.', 'error')
+            return redirect(url_for('admin_login'))
+
+        # Compare faces
+        stored_face = cv2.imdecode(np.frombuffer(base64.b64decode(admin.face_image), np.uint8), cv2.IMREAD_GRAYSCALE)
+        if not compare_faces(stored_face, captured_face):
+            flash('Face verification failed.', 'error')
+            return redirect(url_for('admin_login'))
+
+        # Redirect to admin dashboard
+        return redirect(url_for('admin_dashboard'))
+
+    return render_template('admin_login.html')
+
+# Admin Dashboard
+@app.route('/admin/dashboard')
+def admin_dashboard():
+    pending_voters = Voter.query.filter_by(status='pending').all()
+    pending_candidates = Candidate.query.filter_by(status='pending').all()
+    return render_template('admin_dashboard.html', pending_voters=pending_voters, pending_candidates=pending_candidates)
+
+# Admin Actions
+@app.route('/admin/approve_voter/<int:voter_id>')
+def approve_voter(voter_id):
+    voter = Voter.query.get(voter_id)
+    if voter:
+        voter.status = 'approved'
+        db.session.commit()
+        flash('Voter approved successfully.', 'success')
+    else:
+        flash('Voter not found.', 'error')
+    return redirect(url_for('admin_dashboard'))
+
+@app.route('/admin/reject_voter/<int:voter_id>')
+def reject_voter(voter_id):
+    voter = Voter.query.get(voter_id)
+    if voter:
+        voter.status = 'rejected'
+        db.session.commit()
+        flash('Voter rejected successfully.', 'success')
+    else:
+        flash('Voter not found.', 'error')
+    return redirect(url_for('admin_dashboard'))
+
+@app.route('/admin/approve_candidate/<int:candidate_id>')
+def approve_candidate(candidate_id):
+    candidate = Candidate.query.get(candidate_id)
+    if candidate:
+        candidate.status = 'approved'
+        db.session.commit()
+        flash('Candidate approved successfully.', 'success')
+    else:
+        flash('Candidate not found.', 'error')
+    return redirect(url_for('admin_dashboard'))
+
+@app.route('/admin/reject_candidate/<int:candidate_id>')
+def reject_candidate(candidate_id):
+    candidate = Candidate.query.get(candidate_id)
+    if candidate:
+        candidate.status = 'rejected'
+        db.session.commit()
+        flash('Candidate rejected successfully.', 'success')
+    else:
+        flash('Candidate not found.', 'error')
+    return redirect(url_for('admin_dashboard'))
+
+# Run the application
+if __name__ == '__main__':
+    app.run(debug=True)

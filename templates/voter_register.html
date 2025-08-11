@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Voter Registration | VoteSys</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #4361ee;
+            --primary-dark: #3a56d4;
+            --secondary-color: #3f37c9;
+            --accent-color: #4895ef;
+            --light-color: #f8f9fa;
+            --dark-color: #212529;
+            --gray-color: #6c757d;
+            --success-color: #4cc9f0;
+            --warning-color: #f72585;
+        }
+
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: linear-gradient(135deg, #f5f7ff 0%, #e8ecff 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .navbar-brand {
+            font-size: 1.5rem;
+            font-weight: 700;
+        }
+
+        .navbar-brand .logo-icon {
+            color: var(--primary-color);
+            margin-right: 0.5rem;
+        }
+
+        .nav-link {
+            font-weight: 500;
+            margin-right: 1rem;
+            color: var(--dark-color) !important;
+            transition: color 0.3s ease;
+        }
+        
+        .nav-link:hover {
+            color: var(--primary-color) !important;
+        }
+
+        .main-content {
+            flex-grow: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .registration-container {
+            background-color: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            width: 100%;
+            max-width: 900px;
+            overflow: hidden;
+            display: flex;
+        }
+
+        .registration-illustration {
+            flex: 1;
+            background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%);
+            padding: 40px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            text-align: center;
+        }
+
+        .registration-illustration img {
+            max-width: 100%;
+            height: auto;
+            margin-bottom: 30px;
+        }
+
+        .registration-form {
+            flex: 1;
+            padding: 50px;
+        }
+
+        .form-header {
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+        .form-header h2 {
+            font-size: 2rem;
+            color: var(--dark-color);
+            margin-bottom: 10px;
+        }
+
+        .form-header p {
+            color: var(--gray-color);
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+            color: var(--dark-color);
+        }
+
+        .form-control {
+            width: 100%;
+            padding: 12px 15px;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+        }
+
+        .form-control:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(67, 97, 238, 0.2);
+            outline: none;
+        }
+
+        .face-capture-container {
+            margin: 25px 0;
+            border: 1px dashed #e0e0e0;
+            border-radius: 8px;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .face-capture-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .face-capture-header h3 {
+            font-size: 1.1rem;
+            color: var(--dark-color);
+        }
+
+        .capture-status {
+            font-size: 0.9rem;
+            padding: 5px 10px;
+            border-radius: 20px;
+            background-color: #ffebee;
+            color: #c62828;
+        }
+
+        .capture-status.captured {
+            background-color: #e8f5e9;
+            color: #2e7d32;
+        }
+
+        .video-container {
+            position: relative;
+            margin-bottom: 15px;
+        }
+
+        #video {
+            width: 100%;
+            border-radius: 8px;
+            background-color: #f5f5f5;
+        }
+
+        #canvas {
+            display: none;
+        }
+
+        #preview {
+            width: 100%;
+            border-radius: 8px;
+            display: none;
+        }
+
+        .capture-controls {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .btn-custom {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .btn-custom i {
+            margin-right: 8px;
+        }
+
+        .btn-primary-custom {
+            background-color: var(--primary-color);
+            color: white;
+        }
+
+        .btn-primary-custom:hover {
+            background-color: var(--primary-dark);
+        }
+
+        .btn-outline-custom {
+            background-color: transparent;
+            color: var(--primary-color);
+            border: 2px solid var(--primary-color);
+        }
+
+        .btn-outline-custom:hover {
+            background-color: rgba(67, 97, 238, 0.1);
+        }
+
+        .form-footer {
+            margin-top: 30px;
+            text-align: center;
+        }
+
+        .form-footer p {
+            color: var(--gray-color);
+        }
+
+        .form-footer a {
+            color: var(--primary-color);
+            text-decoration: none;
+            font-weight: 500;
+        }
+
+        .form-footer a:hover {
+            text-decoration: underline;
+        }
+
+        #message {
+            margin: 20px 0;
+            padding: 12px;
+            border-radius: 8px;
+            text-align: center;
+            font-weight: 500;
+            display: none;
+        }
+
+        .error-message {
+            background-color: #ffebee;
+            color: #c62828;
+            border: 1px solid #ef9a9a;
+        }
+
+        .success-message {
+            background-color: #e8f5e9;
+            color: #2e7d32;
+            border: 1px solid #a5d6a7;
+        }
+
+        @media (max-width: 768px) {
+            .registration-container {
+                flex-direction: column;
+            }
+
+            .registration-illustration {
+                display: none;
+            }
+
+            .registration-form {
+                padding: 30px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .registration-form {
+                padding: 20px;
+            }
+
+            .form-header h2 {
+                font-size: 1.5rem;
+            }
+
+            .capture-controls {
+                flex-direction: column;
+            }
+
+            .btn-custom {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <nav class="navbar navbar-expand-lg navbar-light bg-light">
+            <div class="container-fluid">
+                <a class="navbar-brand" href="#">
+                    <i class="fas fa-vote-yea logo-icon"></i> VoteSys
+                </a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <div class="collapse navbar-collapse" id="navbarNav">
+                    <ul class="navbar-nav ms-auto">
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ url_for('voter_register') }}"><i class="fas fa-user-plus"></i> Voter Register</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ url_for('voter_login') }}"><i class="fas fa-sign-in-alt"></i> Voter Login</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ url_for('candidate_register') }}"><i class="fas fa-user-tie"></i> Candidate Register</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ url_for('candidate_login') }}"><i class="fas fa-sign-in-alt"></i> Candidate Login</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ url_for('admin_login') }}"><i class="fas fa-lock"></i> Admin</a>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <div class="main-content">
+        <div class="registration-container">
+            <div class="registration-illustration d-none d-md-flex">
+                <img src="data:image/jpeg;base64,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" alt="Secure Registration" width="300">
+                <h2>Secure Voter Registration</h2>
+                <p>Register with facial recognition for enhanced security and verification</p>
+            </div>
+
+            <div class="registration-form">
+                <div class="form-header">
+                    <h2>Create Your Voter Account</h2>
+                    <p>Fill in your details and complete facial verification</p>
+                </div>
+
+                <form id="registerForm">
+                    <div class="mb-3">
+                        <label for="name" class="form-label">Full Name</label>
+                        <input type="text" name="name" id="name" class="form-control" placeholder="Enter your full name" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="email" class="form-label">Email Address</label>
+                        <input type="email" name="email" id="email" class="form-control" placeholder="Enter your email" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="password" class="form-label">Password</label>
+                        <input type="password" name="password" id="password" class="form-control" placeholder="Create a strong password" required>
+                    </div>
+
+                    <div class="face-capture-container">
+                        <div class="face-capture-header">
+                            <h3 class="h5">Facial Verification</h3>
+                            <span id="statusIndicator" class="capture-status">Not Captured</span>
+                        </div>
+                        
+                        <p class="text-muted">Please position your face in the frame and click "Capture"</p>
+                        
+                        <div class="video-container">
+                            <video id="video" width="100%" height="auto" autoplay playsinline></video>
+                            <img id="preview" alt="Captured Image">
+                            <canvas id="canvas" style="display:none;"></canvas>
+                        </div>
+                        
+                        <div class="d-flex justify-content-center gap-2">
+                            <button type="button" id="captureBtn" class="btn btn-primary-custom btn-custom">
+                                <i class="fas fa-camera"></i> Capture
+                            </button>
+                            <button type="button" id="retakeBtn" class="btn btn-outline-custom btn-custom" style="display:none;">
+                                <i class="fas fa-redo"></i> Retake
+                            </button>
+                        </div>
+                        
+                        <input type="hidden" name="captured_image" id="captured_image">
+                    </div>
+
+                    <button type="submit" class="btn btn-primary-custom btn-custom w-100">
+                        <i class="fas fa-user-plus"></i> Complete Registration
+                    </button>
+
+                    <div id="message" class="error-message"></div>
+                </form>
+
+                <div class="form-footer">
+                    <p>Already registered? <a href="{{ url_for('voter_login') }}">Login to your account</a></p>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
+    <script>
+        // DOM Elements
+        const video = document.getElementById('video');
+        const canvas = document.getElementById('canvas');
+        const captureBtn = document.getElementById('captureBtn');
+        const retakeBtn = document.getElementById('retakeBtn');
+        const preview = document.getElementById('preview');
+        const statusIndicator = document.getElementById('statusIndicator');
+        const registerForm = document.getElementById('registerForm');
+        const messageElement = document.getElementById('message');
+        let capturedImage = "";
+        let stream = null;
+
+        // Access webcam
+        async function initCamera() {
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { 
+                        width: { ideal: 1280 },
+                        height: { ideal: 720 },
+                        facingMode: 'user' 
+                    },
+                    audio: false 
+                });
+                video.srcObject = stream;
+            } catch (err) {
+                console.error("Error accessing webcam:", err);
+                showMessage("Error accessing webcam. Please allow camera access and reload the page.", "error");
+                captureBtn.disabled = true;
+            }
+        }
+
+        // Capture image
+        captureBtn.addEventListener('click', () => {
+            const context = canvas.getContext('2d');
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            context.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+            // Convert image to base64
+            capturedImage = canvas.toDataURL('image/jpeg');
+            preview.src = capturedImage;
+            preview.style.display = 'block';
+            video.style.display = 'none';
+            document.getElementById('captured_image').value = capturedImage;
+            
+            // Update UI
+            statusIndicator.textContent = "Captured";
+            statusIndicator.classList.add("captured");
+            captureBtn.style.display = 'none';
+            retakeBtn.style.display = 'inline-flex';
+        });
+
+        // Retake image
+        retakeBtn.addEventListener('click', () => {
+            preview.style.display = 'none';
+            video.style.display = 'block';
+            capturedImage = "";
+            document.getElementById('captured_image').value = "";
+            
+            // Update UI
+            statusIndicator.textContent = "Not Captured";
+            statusIndicator.classList.remove("captured");
+            captureBtn.style.display = 'inline-flex';
+            retakeBtn.style.display = 'none';
+        });
+
+        // Handle form submission
+        registerForm.addEventListener('submit', async function(event) {
+            event.preventDefault();
+            
+            // Clear previous messages
+            messageElement.style.display = 'none';
+            messageElement.textContent = '';
+            messageElement.className = 'error-message';
+            
+            // Get form values
+            const name = document.getElementById("name").value.trim();
+            const email = document.getElementById("email").value.trim();
+            const password = document.getElementById("password").value;
+            
+            // Validate inputs
+            if (!name || !email || !password) {
+                showMessage("Please fill in all required fields", "error");
+                return;
+            }
+            
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                showMessage("Please enter a valid email address", "error");
+                return;
+            }
+            
+            if (password.length < 8) {
+                showMessage("Password must be at least 8 characters long", "error");
+                return;
+            }
+            
+            if (!capturedImage) {
+                showMessage("Please capture your face image for verification", "error");
+                return;
+            }
+            
+            // Prepare payload
+            const payload = JSON.stringify({
+                name: name,
+                email: email,
+                password: password,
+                captured_image: capturedImage
+            });
+            
+            // Show loading state
+            const submitBtn = registerForm.querySelector('button[type="submit"]');
+            const originalBtnText = submitBtn.innerHTML;
+            submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Processing...';
+            submitBtn.disabled = true;
+            
+            // Send to backend
+            try {
+                const response = await fetch("{{ url_for('voter_register') }}", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: payload
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    showMessage(data.success, "success");
+                    setTimeout(() => {
+                        window.location.href = "{{ url_for('voter_login') }}";
+                    }, 2000);
+                } else {
+                    showMessage(data.error || "Registration failed. Please try again.", "error");
+                    submitBtn.innerHTML = originalBtnText;
+                    submitBtn.disabled = false;
+                }
+            } catch (error) {
+                console.error("Error:", error);
+                showMessage("An error occurred. Please try again later.", "error");
+                submitBtn.innerHTML = originalBtnText;
+                submitBtn.disabled = false;
+            }
+        });
+        
+        function showMessage(text, type) {
+            messageElement.textContent = text;
+            messageElement.className = (type === 'success' ? 'success-message' : 'error-message');
+            messageElement.style.display = 'block';
+        }
+        
+        // Initialize camera when page loads
+        window.addEventListener('DOMContentLoaded', initCamera);
+        
+        // Stop camera when leaving page
+        window.addEventListener('beforeunload', () => {
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+            }
+        });
+    </script>
+</body>
+</html>
